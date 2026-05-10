@@ -1,51 +1,70 @@
 import shutil
+import argparse
 from pathlib import Path
+
+def move_file(source: Path, dest_folder: Path):
+    """
+    Moves a file to the destination folder, handling name collisions 
+    by appending a counter to the filename if it already exists.
+    """
+    dest_folder.mkdir(exist_ok=True)
+    target_path = dest_folder / source.name
+    
+    # Collision handling logic
+    if target_path.exists():
+        stem = source.stem
+        suffix = source.suffix
+        counter = 1
+        while target_path.exists():
+            target_path = dest_folder / f"{stem}_{counter}{suffix}"
+            counter += 1
+            
+    shutil.move(str(source), str(target_path))
+    print(f"✅ Moved: {source.name} -> {dest_folder.name}/")
 
 def organize_directory(target_path: str) -> None:
     directory = Path(target_path)
 
     if not directory.exists() or not directory.is_dir():
-        print(f"Error: The directory '{target_path}' does not exist.")
+        print(f"❌ Error: The directory '{target_path}' does not exist.")
         return
-
+    
     FILE_CATEGORIES = {
-        "Images": ['.jpg', '.jpeg', '.png', '.gif', '.svg'],
-        "Documents": ['.pdf', '.docx', '.txt', '.xlsx', '.csv'],
-        "Code": ['.py', '.java', '.js', '.html', '.css'],
-        "Archives": ['.zip', '.rar', '.tar', '.gz'],
-        "Executables": ['.exe', '.msi', '.apk']
+        "Images": ['.jpg', '.jpeg', '.png', '.gif', '.svg', '.webp'],
+        "Documents": ['.pdf', '.docx', '.txt', '.xlsx', '.csv', '.pptx'],
+        "Code": ['.py', '.java', '.js', '.ts', '.html', '.css', '.cpp', '.json', '.sql'],
+        "Archives": ['.zip', '.rar', '.tar', '.gz', '.7z'],
+        "Executables": ['.exe', '.msi', '.apk'],
+        "Media": ['.mp3', '.wav', '.mp4', '.mkv', '.mov']
     }
 
-    print(f"Starting organization for: {directory.absolute()}")
+    print(f"🚀 Starting organization in: {directory.absolute()}\n")
     files_moved = 0
 
     for item in directory.iterdir():
-        if item.is_file():
+        # Ignore directories and hidden files (starting with '.')
+        if item.is_file() and not item.name.startswith('.'):
             file_extension = item.suffix.lower()
             moved = False
+            
             for category, extensions in FILE_CATEGORIES.items():
                 if file_extension in extensions:
-                    category_folder = directory / category
-                    category_folder.mkdir(exist_ok=True)
-
-                    target_file_path = category_folder / item.name
-                    shutil.move(str(item), str(target_file_path))
-                    
-                    print(f"Moved: {item.name} -> {category}/")
+                    move_file(item, directory / category)
                     files_moved += 1
                     moved = True
                     break
             
+            # Move unknown file types to 'Others'
             if not moved and file_extension != '':
-                others_folder = directory / "Others"
-                others_folder.mkdir(exist_ok=True)
-                shutil.move(str(item), str(others_folder / item.name))
-                print(f"Moved: {item.name} -> Others/")
+                move_file(item, directory / "Others")
                 files_moved += 1
 
-    print(f"\nSuccess! {files_moved} files were organized.")
+    print(f"\n✨ Success! {files_moved} files were organized.")
 
 if __name__ == "__main__":
-    FOLDER_TO_ORGANIZE = "./my_test_folder" 
+    # Setup Command Line Interface (CLI)
+    parser = argparse.ArgumentParser(description="A smart CLI tool to keep your folders organized.")
+    parser.add_argument("path", nargs="?", default=".", help="Path to the folder to organize (default: current directory)")
+    args = parser.parse_args()
     
-    organize_directory(FOLDER_TO_ORGANIZE)
+    organize_directory(args.path)
